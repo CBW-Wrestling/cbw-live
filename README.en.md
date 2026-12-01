@@ -169,6 +169,35 @@ Quick check that Timing is reachable: open `http://<timing-ip>:9696/` in a brows
 
 New events and mats created in Arena show up automatically: on each webhook or, at most, within 15 s.
 
+## Warm-up board
+
+Public screen, no login, for the warm-up area: **`http://<ip>:8095/board.html`**.
+
+- With no filter it shows every area side by side. `?mat=A` shows area A only and `?mat=A,B` shows areas A and B, in that order.
+- Use the browser zoom to fit more bouts and the **Tela cheia** (full screen) button or F11.
+- The first bout is highlighted, with time and score when UWW Timing is on the area. A bout leaves the board when the table confirms the winner, before approval on the server.
+- Club names come from `assets/clubs.json` (team code → name). A code with no entry is shown as is.
+
+### Second source: cbw-teams
+
+cbw-live reads Arena and cbw-teams at the same time. Mats with the same name (ignoring case and surrounding spaces) are the same area. In the cbw-live `.env`:
+
+```
+TEAMS_URL=http://<cbw-teams-ip>:8890
+TEAMS_CLIENT_ID=...       # CBWLIVE_CLIENT_ID from cbw-teams
+TEAMS_CLIENT_SECRET=...   # CBWLIVE_CLIENT_SECRET
+TEAMS_API_KEY=...         # CBWLIVE_API_KEY
+```
+
+In the cbw-teams `.env`, point the webhook at cbw-live with the same token:
+
+```
+CBWLIVE_WEBHOOK_URL=http://<cbw-live-ip>:8095/webhook/arena
+CBWLIVE_WEBHOOK_TOKEN=... # same as cbw-live's WEBHOOK_TOKEN
+```
+
+cbw-live publishes to the hub in `MERCURE_HUB_URL` (Arena's). On a teams-only day that hub must be running, or the variable must point to another one.
+
 ## Screens
 
 | Screen | URL | Purpose |

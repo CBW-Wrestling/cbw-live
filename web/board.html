@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBW Live — Aquecimento</title>
+<link rel="icon" href="/assets/logo.svg">
+<link rel="stylesheet" href="/ui.css">
+<style>
+  /* colunas de largura igual; tudo em rem, para o zoom do navegador mandar */
+  html, body { height: 100%; overflow: hidden; }
+  #board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5rem; height: 100%; padding: .5rem; }
+  .area { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); border: 1px solid var(--line); border-radius: .7rem; overflow: hidden; }
+  .area h1 { margin: 0; padding: .4rem .8rem; background: var(--brand); color: var(--brand-ink); font-size: 1.5rem; text-align: center; }
+  .queue { flex: 1; min-height: 0; overflow: hidden auto; overflow-wrap: anywhere; }
+  .fight { padding: .5rem .8rem; border-bottom: 1px solid var(--line); font-size: 1rem; line-height: 1.35; }
+  .fight b { font-size: 1.15em; }
+  .fight .cat { color: var(--muted); }
+  .names { display: block; }
+  .fight.current { background: var(--brand-soft); border-bottom: .2rem solid var(--brand); font-size: 1.35rem; }
+  .live { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: .4rem; font-family: var(--mono); font-size: 1.8rem; font-weight: 800; }
+  .live .score { min-width: 3ch; padding: 0 .4rem; border-radius: .4rem; text-align: center; color: #fff; background: var(--home); }
+  .live .score.away { background: var(--away); }
+  .later { padding: .35rem .8rem; background: var(--surface-3); color: var(--brand); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+  .empty { padding: 2rem .8rem; color: var(--muted); text-align: center; }
+  #fullscreen, #offline { position: fixed; bottom: .5rem; z-index: 1; }
+  #fullscreen { right: .5rem; opacity: .6; }
+  #offline[hidden] { display: none; }
+  #offline { left: .5rem; }
+  :fullscreen #fullscreen { display: none; }
+</style>
+</head>
+<body>
+<main id="board" aria-live="polite"></main>
+<span id="offline" class="badge bad" hidden>Sem conexão com o cbw-live</span>
+<button id="fullscreen" class="btn" type="button">Tela cheia</button>
+
+<script type="module">
+import { esc } from '/ui.js';
+
+const wanted = new URLSearchParams(location.search).getAll('mat').join(',');
+const SOURCES = { arena: 'Individual', teams: 'Equipes' };
+const boards = new Map(); // área -> quadro
+const lives = new Map();  // fightId -> última mensagem ao vivo
+let order = [], stream = null, topicsKey = '';
+
+const athlete = (a) => esc(a.name) + (a.club ? ` (${esc(a.club)})` : '');
+const category = (f) => [f.style, f.weight.toUpperCase(), f.class].filter(Boolean).map(esc).join(' - ');
+
+function row(f, current = false, live = null) {
+  const score = live ? `<div class="live"><span class="score">${esc(live.home?.score ?? 0)}</span><span>${esc(live.time || '–:––')}</span><span class="score away">${esc(live.away?.score ?? 0)}</span></div>` : '';
+  return `<div class="fight${current ? ' current' : ''}">
+    <b>${esc(f.number)}</b> <span class="cat">| ${category(f)} |</span>
+    <span class="names">${athlete(f.home)} x ${athlete(f.away)}</span>${score}</div>`;
+}
+
+function column(b) {
+  const [first, ...rest] = b.current.fights;
+  let html = '';
+  if (first) {
+    // placar e tempo só da luta carregada no Timing
+    html += row(first, true, b.liveFightId === first.id ? lives.get(first.id) : null);
+    html += rest.map((f) => row(f)).join('');
+    html += b.later.map((block) => `<div class="later">Depois: ${esc(SOURCES[block.source] || block.source)}</div>`
+      + block.fights.map((f) => row(f)).join('')).join('');
+  } else {
+    html = '<div class="empty">Sem lutas na fila</div>';
+  }
+  return `<section class="area" data-mat="${esc(b.mat)}"><h1>Área ${esc(b.mat)}</h1><div class="queue">${html}</div></section>`;
+}
+
+let scheduled = false;
+function render() {
+  if (scheduled) return;
+  scheduled = true;
+  requestAnimationFrame(() => {
+    scheduled = false;
+    const el = document.getElementById('board');
+    const scroll = new Map([...el.querySelectorAll('.area')].map((a) => [a.dataset.mat, a.querySelector('.queue').scrollTop]));
+    el.innerHTML = order.length
+      ? order.map((mat) => column(boards.get(mat))).join('')
+      : '<div class="empty">Nenhuma área com lutas ainda</div>';
+    el.querySelectorAll('.area').forEach((a) => { a.querySelector('.queue').scrollTop = scroll.get(a.dataset.mat) || 0; });
+  });
+}
+
+function takeLive(live) {
+  const msg = live?.message;
+  if (msg?.id && !msg.idle) lives.set(msg.id, msg);
+}
+
+function onMessage(e) {
+  let m;
+  try { m = JSON.parse(e.data); } catch { return; }
+  if (m.current && boards.has(m.mat)) boards.set(m.mat, m);
+  else if (m.type === 'live') takeLive(m.live);
+  else if (m.type === 'snapshot') takeLive(m.state?.live);
+  else return;
+  render();
+}
+
+// uma só conexão com todos os tópicos: o navegador limita conexões por servidor
+function subscribe() {
+  const key = order.join(',');
+  if (key === topicsKey) return;
+  topicsKey = key;
+  stream?.close();
+  const q = order.flatMap((mat) => [`cbw/board/${mat}`, `cbw/live/area/${mat}`])
+    .map((t) => `topic=${encodeURIComponent(t)}`).join('&');
+  stream = q ? new EventSource(`/hub?${q}`) : null;
+  if (stream) {
+    stream.onmessage = onMessage;
+    stream.onopen = () => load(); // o que mudou enquanto não havia assinatura
+  }
+}
+
+// releitura periódica: áreas novas e reserva caso o hub caia
+async function load() {
+  try {
+    const r = await fetch(`/api/board?mat=${encodeURIComponent(wanted)}`, { cache: 'no-store' });
+    const data = await r.json();
+    const added = data.boards.filter((b) => !boards.has(b.mat));
+    boards.clear();
+    data.boards.forEach((b) => boards.set(b.mat, b));
+    order = data.boards.map((b) => b.mat);
+    await Promise.all(added.map(async (b) => {
+      const s = await fetch(`/api/state/area/${encodeURIComponent(b.mat)}`, { cache: 'no-store' });
+      if (s.ok) takeLive((await s.json()).live);
+    }));
+    document.getElementById('offline').hidden = true;
+    subscribe();
+    render();
+  } catch {
+    document.getElementById('offline').hidden = false;
+  }
+}
+
+document.getElementById('fullscreen').addEventListener('click', () => document.documentElement.requestFullscreen?.());
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>

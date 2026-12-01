@@ -1,0 +1,25 @@
+{
+  "fights": [
+    {
+      "id": "00000000-0000-0000-0000-000000000106",
+      "fightNumber": 106,
+      "matName": "A",
+      "fighter1Id": "00000000-0000-0000-0000-000000000001",
+      "fighter2Id": "00000000-0000-0000-0000-000000000002",
+      "fighter1DisplayName": "SILVA J.",
+      "fighter2DisplayName": "SOUZA P.",
+      "fighter1FullName": "Joao SILVA",
+      "fighter2FullName": "Pedro SOUZA",
+      "team1AlternateName": "81",
+      "team2AlternateName": "84",
+      "audienceName": "Seniors",
+      "sportName": "Freestyle",
+      "sportAlternateName": "FS",
+      "weightCategoryName": "65 kg",
+      "weightCategoryShortName": "Seniors FS 65",
+      "roundFriendlyName": "Qualif.",
+      "roundDuration": 180,
+      "roundsNumber": 2
+    }
+  ]
+}

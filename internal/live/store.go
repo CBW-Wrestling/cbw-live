@@ -18,6 +18,8 @@ type Colors struct {
 }
 
 type MatState struct {
+	// Source: fonte da fila ("" = Arena, SourceTeams = cbw-teams).
+	Source    string `json:"source,omitempty"`
 	EventID   string `json:"eventId"`
 	EventName string `json:"eventName"`
 	EventCity string `json:"eventCity"`

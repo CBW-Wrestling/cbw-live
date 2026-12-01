@@ -91,6 +91,11 @@ func run(envFile string) error {
 	}
 
 	syncer.Settings = settings
+	if cfg.TeamsURL != "" {
+		syncer.Teams = arena.New(cfg.TeamsURL, cfg.TeamsClientID, cfg.TeamsClientSecret, cfg.TeamsAPIKey)
+		slog.Info("segunda fonte de filas (cbw-teams)", "url", cfg.TeamsURL)
+	}
+	syncer.Clubs = clubNames(cfg.AssetsDir, assets.Files)
 
 	proxy, err := hubproxy.New(cfg.MercureHubURL, hub.SubscriberToken())
 	if err != nil {
@@ -132,6 +137,7 @@ func run(envFile string) error {
 		slog.Info("controle", "mat", r.PathValue("mat"), "graphic", req.Graphic, "visible", req.Visible, "side", req.Side, "status", req.Status)
 		writeJSON(w, st)
 	})
+	mux.HandleFunc("GET /api/board", boardHandler(syncer))
 	mux.HandleFunc("GET /api/settings", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, settings.Get()) })
 	mux.HandleFunc("PUT /api/settings", func(w http.ResponseWriter, r *http.Request) {
 		var in live.Settings
@@ -294,6 +300,39 @@ func newFlagProxy(arenaURL, localDir string, embedded fs.FS) http.Handler {
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		w.Write(body)
 	})
+}
+
+// boardHandler devolve o quadro de aquecimento: ?mat=A,B (sem mat = todas as áreas).
+func boardHandler(syncer *live.Syncer) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var mats []string
+		for _, v := range r.URL.Query()["mat"] {
+			for _, m := range strings.Split(v, ",") {
+				if m = strings.TrimSpace(m); m != "" {
+					mats = append(mats, m)
+				}
+			}
+		}
+		writeJSON(w, map[string]any{"boards": syncer.Boards(mats)})
+	}
+}
+
+// clubNames lê clubs.json (código da equipe → nome curto) a cada uso, para poder
+// editar com o serviço rodando; sem o arquivo local, usa o embutido.
+func clubNames(localDir string, embedded fs.FS) func() map[string]string {
+	return func() map[string]string {
+		b, err := os.ReadFile(filepath.Join(localDir, "clubs.json"))
+		if err != nil {
+			b, err = fs.ReadFile(embedded, "clubs.json")
+		}
+		names := map[string]string{}
+		if err == nil {
+			if err = json.Unmarshal(b, &names); err != nil {
+				slog.Warn("clubs.json inválido", "err", err)
+			}
+		}
+		return names
+	}
 }
 
 func noCache(h http.Handler) http.Handler {

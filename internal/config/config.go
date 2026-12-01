@@ -19,6 +19,12 @@ type Config struct {
 	ArenaAPIKey       string
 	ArenaEventID      string
 
+	// Segunda fonte de filas (cbw-teams), opcional: desligada com TeamsURL vazio.
+	TeamsURL          string
+	TeamsClientID     string
+	TeamsClientSecret string
+	TeamsAPIKey       string
+
 	MercureHubURL string
 	MercureJWTKey string
 
@@ -71,6 +77,10 @@ func Load(path string) (*Config, error) {
 		ArenaClientSecret:   get("ARENA_CLIENT_SECRET", ""),
 		ArenaAPIKey:         get("ARENA_API_KEY", ""),
 		ArenaEventID:        get("ARENA_EVENT_ID", ""),
+		TeamsURL:            strings.TrimRight(get("TEAMS_URL", ""), "/"),
+		TeamsClientID:       get("TEAMS_CLIENT_ID", ""),
+		TeamsClientSecret:   get("TEAMS_CLIENT_SECRET", ""),
+		TeamsAPIKey:         get("TEAMS_API_KEY", ""),
 		MercureHubURL:       get("MERCURE_HUB_URL", "http://localhost:8080/.well-known/mercure"),
 		MercureJWTKey:       get("MERCURE_JWT_KEY", ""),
 		ListenAddr:          get("LISTEN_ADDR", ":8095"),
@@ -89,6 +99,15 @@ func Load(path string) (*Config, error) {
 	} {
 		if v == "" {
 			missing = append(missing, k)
+		}
+	}
+	if c.TeamsURL != "" {
+		for k, v := range map[string]string{
+			"TEAMS_CLIENT_ID": c.TeamsClientID, "TEAMS_CLIENT_SECRET": c.TeamsClientSecret, "TEAMS_API_KEY": c.TeamsAPIKey,
+		} {
+			if v == "" {
+				missing = append(missing, k)
+			}
 		}
 	}
 	if len(missing) > 0 {

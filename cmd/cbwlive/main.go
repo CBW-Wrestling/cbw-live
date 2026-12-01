@@ -232,6 +232,8 @@ func checkPortOwnership(addr string) {
 //  1. localDir: sem cache, para trocar com o serviço rodando;
 //  2. embutidas no executável (estados brasileiros e países);
 //  3. o Arena (/build/images/flags/custom/), com cache em memória, só para código novo.
+//
+// Sem bandeira em nenhuma delas (ex.: código numérico de clube), mostra a logo da CBW.
 func newFlagProxy(arenaURL, localDir string, embedded fs.FS) http.Handler {
 	var mu sync.Mutex
 	cache := map[string][]byte{}
@@ -258,19 +260,30 @@ func newFlagProxy(arenaURL, localDir string, embedded fs.FS) http.Handler {
 			w.Write(b)
 			return
 		}
+		// sem cache: a bandeira certa aparece assim que for colocada ou o Arena voltar
+		fallback := func() {
+			logo, err := fs.ReadFile(embedded, "logo.placeholder.svg")
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "image/svg+xml")
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Write(logo)
+		}
 		mu.Lock()
 		body, ok := cache[code]
 		mu.Unlock()
 		if !ok {
 			resp, err := client.Get(arenaURL + "/build/images/flags/custom/" + code)
 			if err != nil {
-				http.Error(w, "arena indisponível", http.StatusBadGateway)
+				fallback()
 				return
 			}
 			body, _ = io.ReadAll(io.LimitReader(resp.Body, 512<<10))
 			resp.Body.Close()
 			if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte("<svg")) {
-				http.NotFound(w, r)
+				fallback()
 				return
 			}
 			mu.Lock()

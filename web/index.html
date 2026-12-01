@@ -102,8 +102,7 @@ const GRAPHIC_LABEL = { intro: 'Apresentação', challenge: 'Challenge', injury:
 
 function matCard(m) {
   const v = matView(m);
-  const qs = `event=${encodeURIComponent(m.eventId)}&mat=${encodeURIComponent(m.matName)}`;
-  const overlay = `/overlay.html?mat=${encodeURIComponent(m.matName)}`; // fixo por área
+  const overlay = `/overlay.html?mat=${encodeURIComponent(m.matName)}`; // fixo por área, como o controle
   const source = v.timing
     ? `<span class="badge ok live" title="UWW Timing conectado direto"><span class="dot"></span>Timing ${esc(v.timing.replace(/:9696$/, ''))}</span>`
     : v.liveRecent
@@ -132,7 +131,7 @@ function matCard(m) {
     <div class="on-air">${onAir}</div>
     <div class="mat-actions">
       <a class="btn" href="${overlay}" target="_blank" rel="noopener">${icon('tv')} Overlay</a>
-      <a class="btn primary" href="/control.html?${qs}" target="_blank" rel="noopener">${icon('sliders')} Controle</a>
+      <a class="btn primary" href="/control.html?mat=${encodeURIComponent(m.matName)}" target="_blank" rel="noopener">${icon('sliders')} Controle</a>
       <button class="btn icon-btn" data-copy="${esc(location.origin + overlay)}" title="Copiar link do overlay (OBS/vMix)" aria-label="Copiar link do overlay">${icon('copy')}</button>
     </div>
   </article>`;

@@ -372,7 +372,7 @@ scripts/            setup-env.sh; windows/investigar-timing.ps1
 | GET/PUT | `/api/settings` | Configurações globais |
 | POST | `/webhook/arena` | Webhooks do Arena |
 | GET | `/hub?topic=cbw/...` | Assinatura SSE (proxy do Mercure) |
-| GET | `/flags/{código}.svg` | Bandeira (`assets/flags`, senão a embutida, senão o Arena) |
+| GET | `/flags/{código}.svg` | Bandeira (`assets/flags`, senão a embutida, senão o Arena, senão a logo da CBW) |
 | GET | `/healthz` | Saúde do serviço |
 
 `graphic`: `intro`, `challenge` (`status`: requested, challenge, won, lost, canceled), `injury` (`kind`: blood, injury), `passivity`, `victory` (`victoryType`), `layout` (`status`: expanded, collapsed) ou `all` (só para esconder). `side`: `home` (vermelho) ou `away` (azul).

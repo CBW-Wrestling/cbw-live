@@ -139,6 +139,8 @@ func TestTwoSourcesSameArea(t *testing.T) {
 
 func TestSourceFailureKeepsLastState(t *testing.T) {
 	e := newEnv(t)
+	// sem isto as duas fontes empatam e a primeira a responder fica como ativa
+	e.s.ingestLive(context.Background(), "1", "A", json.RawMessage(`{"message":{}}`), time.Now())
 	e.teams.set(func() { e.teams.down = true })
 	e.arena.set(func() { e.arena.fights = []string{"a2", "a1"} })
 	e.s.sync(context.Background())

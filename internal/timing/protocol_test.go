@@ -46,6 +46,10 @@ func TestParseEvents(t *testing.T) {
 	if n, c := SplitNameCountry("GOZIUMOV K.(AZE)"); n != "GOZIUMOV K." || c != "AZE" {
 		t.Errorf("nome/país: %q %q", n, c)
 	}
+	// Clubes têm código numérico no Arena.
+	if n, c := SplitNameCountry("FABIO EMERSO .(84)"); n != "FABIO EMERSO ." || c != "84" {
+		t.Errorf("nome/clube: %q %q", n, c)
+	}
 	if v := VictoryCode("5-0VFA"); v != "VFA" {
 		t.Errorf("vitória: %q", v)
 	}

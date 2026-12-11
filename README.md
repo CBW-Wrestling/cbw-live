@@ -169,6 +169,35 @@ Teste rápido de que o Timing está acessível: abra `http://<ip-do-timing>:9696
 
 Novos eventos e tapetes criados no Arena aparecem automaticamente: a cada webhook ou, no máximo, em 15 s.
 
+## Quadro de aquecimento
+
+Tela pública, sem login, para a área de aquecimento: **`http://<ip>:8095/board.html`**.
+
+- Sem filtro, mostra todas as áreas lado a lado. `?mat=A` mostra só a área A e `?mat=A,B` mostra as áreas A e B, nessa ordem.
+- Use o zoom do navegador para caber mais lutas e o botão **Tela cheia** (ou F11).
+- A primeira luta fica em destaque, com tempo e placar quando o UWW Timing está na área. A luta sai quando a mesa confirma o vencedor, antes da aprovação no servidor.
+- O nome do clube vem de `assets/clubs.json` (código da equipe → nome). Sem entrada, aparece o código.
+
+### Segunda fonte: cbw-teams
+
+O cbw-live lê o Arena e o cbw-teams ao mesmo tempo. Áreas com o mesmo nome de tapete (sem diferenciar maiúsculas e espaços nas pontas) são a mesma área. No `.env` do cbw-live:
+
+```
+TEAMS_URL=http://<ip-do-cbw-teams>:8890
+TEAMS_CLIENT_ID=...       # CBWLIVE_CLIENT_ID do cbw-teams
+TEAMS_CLIENT_SECRET=...   # CBWLIVE_CLIENT_SECRET
+TEAMS_API_KEY=...         # CBWLIVE_API_KEY
+```
+
+No `.env` do cbw-teams, aponte o webhook para o cbw-live, com o mesmo token:
+
+```
+CBWLIVE_WEBHOOK_URL=http://<ip-do-cbw-live>:8095/webhook/arena
+CBWLIVE_WEBHOOK_TOKEN=... # igual ao WEBHOOK_TOKEN do cbw-live
+```
+
+O cbw-live publica no hub de `MERCURE_HUB_URL` (o do Arena). Num dia só de equipes, esse hub precisa estar no ar ou a variável precisa apontar para outro.
+
 ## Telas
 
 | Tela | URL | Para quê |
@@ -372,7 +401,7 @@ scripts/            setup-env.sh; windows/investigar-timing.ps1
 | GET/PUT | `/api/settings` | Configurações globais |
 | POST | `/webhook/arena` | Webhooks do Arena |
 | GET | `/hub?topic=cbw/...` | Assinatura SSE (proxy do Mercure) |
-| GET | `/flags/{código}.svg` | Bandeira (`assets/flags`, senão a embutida, senão o Arena) |
+| GET | `/flags/{código}.svg` | Bandeira (`assets/flags`, senão a embutida, senão o Arena, senão a logo da CBW) |
 | GET | `/healthz` | Saúde do serviço |
 
 `graphic`: `intro`, `challenge` (`status`: requested, challenge, won, lost, canceled), `injury` (`kind`: blood, injury), `passivity`, `victory` (`victoryType`), `layout` (`status`: expanded, collapsed) ou `all` (só para esconder). `side`: `home` (vermelho) ou `away` (azul).

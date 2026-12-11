@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CBW Live: todas as áreas</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #070b16; color: #fff; font: 600 14px system-ui, sans-serif; }
+  /* ocupa a janela mantendo 16:9 */
+  main { display: grid; gap: 6px; width: min(100vw, 177.78vh); margin: 0 auto; position: relative; top: 50%; transform: translateY(-50%); }
+  figure { margin: 0; position: relative; aspect-ratio: 16 / 9; background: #1b2338; overflow: hidden; }
+  iframe { width: 100%; height: 100%; border: 0; color-scheme: normal; }
+  figcaption { position: absolute; right: 8px; bottom: 8px; padding: 4px 10px; background: #000a; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main></main>
+<script>
+// Padrão: áreas A, B e C. Para escolher: ?mats=A,B
+// Mantenha até 4: cada overlay usa uma conexão aberta e o navegador limita a 6 por servidor.
+const mats = (new URLSearchParams(location.search).get('mats') || 'A,B,C').split(',').map((m) => m.trim()).filter(Boolean);
+const main = document.querySelector('main');
+main.style.gridTemplateColumns = `repeat(${mats.length > 1 ? 2 : 1}, 1fr)`;
+for (const mat of mats) {
+  const figure = document.createElement('figure');
+  const frame = document.createElement('iframe');
+  frame.src = `/overlay.html?mat=${encodeURIComponent(mat)}&bg=transparent`;
+  frame.title = `Área ${mat}`;
+  const caption = document.createElement('figcaption');
+  caption.textContent = `Área ${mat}`;
+  figure.append(frame, caption);
+  main.append(figure);
+}
+</script>
+</body>
+</html>

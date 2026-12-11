@@ -5,5 +5,5 @@ package assets
 
 import "embed"
 
-//go:embed logo.placeholder.svg wizd-digital.svg brand flags
+//go:embed logo.placeholder.svg wizd-digital.svg brand flags clubs.json
 var Files embed.FS

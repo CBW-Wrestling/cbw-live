@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"maps"
 	"sync"
 	"time"
 
@@ -19,8 +20,27 @@ func uwwLiveTopic(eventID, matName string) string {
 	return "http://arena.uww.org/live/" + eventID + "/" + matName
 }
 
+// SourceTeams identifica o cbw-teams. Os eventos dele levam o prefixo "teams:",
+// para não colidir com os do Arena, cujas chaves não mudam.
+const SourceTeams = "teams"
+
+type source struct {
+	id     string
+	client *arena.Client
+}
+
+func (s *Syncer) sources() []source {
+	out := []source{{"", s.Arena}}
+	if s.Teams != nil {
+		out = append(out, source{SourceTeams, s.Teams})
+	}
+	return out
+}
+
 type Syncer struct {
-	Arena   *arena.Client
+	Arena *arena.Client
+	// Teams (opcional) é a segunda fonte de filas, o cbw-teams.
+	Teams   *arena.Client
 	Hub     *mercure.Hub
 	Store   *Store
 	EventID string // vazio = todos
@@ -39,9 +59,19 @@ type Syncer struct {
 	mats      map[string]arena.Mat // key -> mat
 	// URLs por área: evento ativo de cada tapete e tapetes listados no último sync
 	amu    sync.Mutex
-	areas  map[string]string // nome do tapete -> eventId
+	areas  map[string]string // área (areaID) -> eventId
 	listed map[string]bool   // key
-	subs   map[string]context.CancelFunc
+	// listagem de cada fonte, para uma fonte fora do ar não apagar a outra
+	listedBy  map[string]map[string]bool
+	areaNames map[string]string // área -> nome exibido (o primeiro visto)
+	areaFight map[string]string // área -> luta carregada no placar oficial
+	finished  map[string]string // fightId encerrado no Timing -> área
+	subs      map[string]context.CancelFunc
+
+	// quadro de aquecimento
+	Clubs  func() map[string]string // código da equipe -> nome curto (opcional)
+	bmu    sync.Mutex
+	boards map[string]string // área -> último quadro publicado
 }
 
 type message struct {
@@ -59,6 +89,11 @@ func NewSyncer(a *arena.Client, hub *mercure.Hub, store *Store, eventID string, 
 		mats:       map[string]arena.Mat{},
 		subs:       map[string]context.CancelFunc{},
 		areas:      map[string]string{},
+		listedBy:   map[string]map[string]bool{},
+		areaNames:  map[string]string{},
+		areaFight:  map[string]string{},
+		finished:   map[string]string{},
+		boards:     map[string]string{},
 	}
 }
 
@@ -118,46 +153,88 @@ func (s *Syncer) sync(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
-	events, err := s.Arena.ScoreboardEvents(ctx)
+	// fontes em paralelo: uma lenta ou fora do ar não atrasa nem apaga a outra
+	var wg sync.WaitGroup
+	for _, src := range s.sources() {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.syncSource(ctx, src)
+		}()
+	}
+	wg.Wait()
+
+	s.amu.Lock()
+	var names []string
+	for _, name := range s.areaNames {
+		names = append(names, name)
+	}
+	s.amu.Unlock()
+	s.pruneFinished()
+	// um evento pode ter saído do ar sem gerar nenhuma mensagem
+	for _, name := range names {
+		s.publishArea(ctx, name, "", nil)
+	}
+	s.publishBoards(ctx)
+	slog.Debug("sync concluído", "em", time.Since(start))
+}
+
+func (s *Syncer) syncSource(ctx context.Context, src source) {
+	events, err := src.client.ScoreboardEvents(ctx)
 	if err != nil {
-		slog.Error("sync: falha ao listar eventos", "err", err)
+		slog.Error("sync: falha ao listar eventos", "fonte", sourceName(src.id), "err", err)
 		return
 	}
 
-	listed, names := map[string]bool{}, map[string]bool{}
+	listed := map[string]bool{}
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 8)
 	for _, ev := range events {
-		if s.EventID != "" && ev.ID != s.EventID {
-			continue
+		if src.id == "" {
+			if s.EventID != "" && ev.ID != s.EventID {
+				continue
+			}
+		} else {
+			ev.ID = src.id + ":" + ev.ID
 		}
 		for _, mat := range ev.Mats {
 			ev, mat := ev, mat
-			s.ensureLiveSub(ctx, ev.ID, mat)
-			listed[Key(ev.ID, mat.Name)], names[mat.Name] = true, true
+			if src.id == "" { // o placar oficial só publica no hub os eventos do Arena
+				s.ensureLiveSub(ctx, ev.ID, mat)
+			}
+			s.registerArea(mat.Name, src.id)
+			listed[Key(ev.ID, mat.Name)] = true
 			wg.Add(1)
 			sem <- struct{}{}
 			go func() {
 				defer func() { <-sem; wg.Done() }()
-				s.refreshMat(ctx, ev, mat)
+				s.refreshMat(ctx, src, ev, mat)
 			}()
 		}
 	}
 	wg.Wait()
+
 	s.amu.Lock()
-	s.listed = listed
-	s.amu.Unlock()
-	// um evento pode ter saído do ar sem gerar nenhuma mensagem
-	for name := range names {
-		s.publishArea(ctx, name, "", nil)
+	defer s.amu.Unlock()
+	s.listedBy[src.id] = listed
+	all := map[string]bool{}
+	for _, l := range s.listedBy {
+		maps.Copy(all, l)
 	}
-	slog.Debug("sync concluído", "em", time.Since(start))
+	s.listed = all
 }
 
-func (s *Syncer) refreshMat(ctx context.Context, ev arena.SportEvent, mat arena.Mat) {
-	fights, err := s.Arena.OpenFights(ctx, mat.ID)
+func sourceName(id string) string {
+	if id == "" {
+		return "arena"
+	}
+	return id
+}
+
+func (s *Syncer) refreshMat(ctx context.Context, src source, ev arena.SportEvent, mat arena.Mat) {
+	fights, err := src.client.OpenFights(ctx, mat.ID)
 	if err != nil {
-		slog.Warn("sync: falha ao buscar luta aberta", "mat", mat.Name, "err", err)
+		slog.Warn("sync: falha ao buscar luta aberta", "fonte", sourceName(src.id), "mat", mat.Name, "err", err)
 		return
 	}
 	key := Key(ev.ID, mat.Name)
@@ -165,6 +242,7 @@ func (s *Syncer) refreshMat(ctx context.Context, ev arena.SportEvent, mat arena.
 	fight := pickFight(fights, current.LiveFightID)
 	state, changed := s.Store.Update(key, func(m *MatState) bool {
 		meta := m.EventID != ev.ID || m.MatID != mat.ID || m.EventName != ev.Name || m.EventCity != ev.AddressLocality
+		m.Source = src.id
 		m.EventID, m.EventName, m.EventCity, m.MatID, m.MatName = ev.ID, ev.Name, ev.AddressLocality, mat.ID, mat.Name
 		m.Colors = Colors{ev.Athlete1Color, ev.Athlete1TextColor, ev.Athlete2Color, ev.Athlete2TextColor}
 		fightChanged := !bytes.Equal(m.Fight, fight) || m.OpenFights != len(fights)
@@ -271,7 +349,19 @@ func (s *Syncer) ingestLive(ctx context.Context, eventID, matName string, data j
 		}
 		return true
 	})
+	boardChanged := lm.Message.ID != "" && s.setAreaFight(matName, lm.Message.ID)
+	// pelo Mercure; o Timing direto marca no "wmh" e desmarca no "mch"
+	if lm.Source != "timing" && lm.Message.ID != "" {
+		if d := lm.Message.Detail; d != nil && d.Winner != "" && d.Victory != "" {
+			boardChanged = s.setFinished(matName, lm.Message.ID, true) || boardChanged
+		} else if d == nil || d.Winner == "" {
+			boardChanged = s.setFinished(matName, lm.Message.ID, false) || boardChanged
+		}
+	}
 	s.publish(ctx, eventID, matName, message{Type: "live", Live: data})
+	if boardChanged {
+		s.publishBoards(ctx)
+	}
 	if fightChanged {
 		s.publish(ctx, eventID, matName, message{Type: "control", State: &state})
 	}

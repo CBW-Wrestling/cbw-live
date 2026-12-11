@@ -120,6 +120,9 @@ func (f *timingFeed) unbindLocked() {
 		return true
 	})
 	slog.Info("timing: desligado do tapete", "addr", f.addr, "tapete", f.matName)
+	if !f.s.timingActive(f.key) && f.s.clearAreaFight(f.matName) {
+		f.s.publishBoards(context.Background())
+	}
 	f.key = ""
 }
 
@@ -205,7 +208,11 @@ func (f *timingFeed) handle(ctx context.Context, raw string) {
 		f.home.Score, f.away.Score, f.home.Cautions, f.away.Cautions = 0, 0, 0, 0
 		f.advantage, f.running, f.started = "", false, false
 		if ev, mat := msg.Arg(14), msg.Arg(3); ev != "" && mat != "" {
-			f.bind(ev, mat)
+			f.bind(f.s.resolveMat(ev, mat))
+		}
+		// carregada de novo: volta ao quadro
+		if f.key != "" && f.s.setFinished(f.matName, f.fightID, false) {
+			f.s.publishBoards(ctx)
 		}
 		publishLive = true
 
@@ -313,6 +320,10 @@ func (f *timingFeed) handle(ctx context.Context, raw string) {
 		name, code := msg.Arg(0), timing.VictoryCode(msg.Arg(1))
 		if code == "" {
 			break // só o nome: a mesa ainda está escolhendo o tipo
+		}
+		// a luta sai do quadro antes da aprovação no servidor
+		if f.key != "" && f.s.setFinished(f.matName, f.fightID, true) {
+			f.s.publishBoards(ctx)
 		}
 		side := ""
 		switch strings.ToUpper(strings.TrimSpace(name)) {

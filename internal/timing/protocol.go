@@ -120,7 +120,7 @@ func (m Msg) Side() string {
 	return ""
 }
 
-var nameCountry = regexp.MustCompile(`^(.*?)\s*\(([A-Za-z]{2,4})\)\s*$`)
+var nameCountry = regexp.MustCompile(`^(.*?)\s*\(([A-Za-z0-9]{2,4})\)\s*$`)
 
 // SplitNameCountry separa "GOZIUMOV K.(AZE)" em ("GOZIUMOV K.", "AZE").
 func SplitNameCountry(s string) (string, string) {

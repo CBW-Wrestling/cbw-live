@@ -76,3 +76,20 @@ func TestFlagsOnlyUnknownCodeComesFromArena(t *testing.T) {
 		}
 	}
 }
+
+// Código sem bandeira (clube numérico), com o Arena sem o arquivo ou fora do ar: logo da CBW.
+func TestFlagsFallBackToLogo(t *testing.T) {
+	arena := httptest.NewServer(http.NotFoundHandler())
+	defer arena.Close()
+	logo, err := assets.Files.ReadFile("logo.placeholder.svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, url := range []string{arena.URL, "http://127.0.0.1:1"} {
+		mux := http.NewServeMux()
+		mux.Handle("GET /flags/{code}", newFlagProxy(url, t.TempDir(), assets.Files))
+		if rec := get(mux, "/flags/999"); rec.Code != 200 || rec.Body.String() != string(logo) {
+			t.Errorf("%s: code=%d", url, rec.Code)
+		}
+	}
+}

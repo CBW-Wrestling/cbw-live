@@ -13,6 +13,7 @@
 //     estados que o Timing ainda não publicou ao vivo.
 
 import { BOARDS, INTROS, POSITIONS } from '/themes.js';
+import { sideColors } from '/colors.js';
 
 const params = new URLSearchParams(location.search);
 // sem ?event= a URL é da área: acompanha o tapete em qualquer evento
@@ -119,11 +120,7 @@ const schedule = () => { if (!frame) frame = requestAnimationFrame(render); };
 function render() {
   frame = 0;
   const snap = state.snapshot;
-  if (snap?.colors) {
-    const root = document.documentElement.style;
-    if (snap.colors.athlete1) root.setProperty('--c-home', snap.colors.athlete1);
-    if (snap.colors.athlete2) root.setProperty('--c-away', snap.colors.athlete2);
-  }
+  applyColors(snap?.colors);
   applyBackground();
   applyTheme();
   const m = model();
@@ -296,6 +293,20 @@ function applyTheme() {
   mount($('introbox'), 'intro', INTROS, intro);
 }
 
+// ---------- cores dos atletas ----------
+// Cor muito clara ou muito escura ganha ajustes de contraste (data-light-* / data-dark-*).
+function applyColors(colors) {
+  const root = document.documentElement.style;
+  const sides = sideColors(colors);
+  for (const side of SIDES) {
+    const c = sides[side];
+    root.setProperty(`--c-${side}`, c.color);
+    root.setProperty(`--c-${side}-text`, c.text);
+    document.body.toggleAttribute(`data-light-${side}`, c.light);
+    document.body.toggleAttribute(`data-dark-${side}`, c.dark);
+  }
+}
+
 // ---------- fundo (transparente ou chroma key) ----------
 // ?bg=green|blue|transparent na URL tem prioridade sobre as configurações.
 function applyBackground() {
@@ -376,7 +387,7 @@ function subscribe() {
 }
 
 // ---------- modo demonstração (galeria /preview.html) ----------
-// overlay.html?mock=<cenário> usa dados fictícios de /mocks.js, sem Arena nem Timing.
+// overlay.html?mock=<cenário>[&sport=beach] usa dados fictícios de /mocks.js, sem Arena nem Timing.
 async function startMock(name) {
   const { buildState, SCENARIOS } = await import('/mocks.js');
   const sc = SCENARIOS[name];
@@ -391,7 +402,7 @@ async function startMock(name) {
     set control(v) { state.snapshot = { ...state.snapshot, control: v }; },
   };
   const cycle = () => {
-    const st = buildState(name);
+    const st = buildState(name, params.get('sport'));
     state.snapshot = st.snapshot;
     state.live = st.live;
     state.serverOffset = 0;

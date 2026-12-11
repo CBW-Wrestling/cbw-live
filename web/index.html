@@ -80,7 +80,7 @@
 </main>
 
 <script type="module">
-import { mountHeader, esc, flagURL, icon, copyText, matView, toast } from '/ui.js';
+import { mountHeader, esc, flagURL, icon, copyText, matView, colorVars, toast } from '/ui.js';
 mountHeader('mats');
 
 const $ = (id) => document.getElementById(id);
@@ -122,7 +122,7 @@ function matCard(m) {
       <span class="clock ${v.running ? 'running' : ''}">${esc(v.time || '–:––')}</span>
     </div>` : `<div class="empty">${icon('mat')}<div>Nenhuma luta carregada</div><div class="faint" style="font-size:12.5px">${m.openFights} luta(s) aberta(s) no Arena</div></div>`;
 
-  return `<article class="card mat ${v.running ? 'is-live' : ''}">
+  return `<article class="card mat ${v.running ? 'is-live' : ''}" style="${colorVars(v.colors)}">
     <div class="mat-top">
       <div class="mat-letter" aria-label="Tapete ${esc(m.matName)}">${esc(m.matName)}</div>
       <div class="meta"><b>Tapete ${esc(m.matName)}</b><span>${m.openFights} luta(s) aberta(s)</span></div>

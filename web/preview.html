@@ -46,6 +46,7 @@
   <div class="card toolbar">
     <div class="chips" id="chips" role="toolbar" aria-label="Filtrar por grupo"></div>
     <span class="spacer"></span>
+    <label class="group">Esporte <select class="input" id="sport" style="width:auto;min-height:34px"></select></label>
     <label class="group">Fundo
       <select class="input" id="bg" style="width:auto;min-height:34px">
         <option value="mat">Tapete</option><option value="dark">Escuro</option><option value="light">Claro</option><option value="check">Xadrez (transparência)</option>
@@ -65,7 +66,7 @@
 </main>
 
 <script type="module">
-import { SCENARIOS } from '/mocks.js';
+import { SCENARIOS, SPORTS } from '/mocks.js';
 import { mountHeader, icon, esc } from '/ui.js';
 import { BOARDS, INTROS, ANIMS, POSITIONS } from '/themes.js';
 mountHeader('gallery');
@@ -102,6 +103,12 @@ posSel.insertAdjacentHTML('beforeend', posOpts); iposSel.insertAdjacentHTML('bef
 animSel.innerHTML = opt('', 'Salva') + ANIMS.map(([k, l]) => opt(k, l)).join('');
 const main = document.getElementById('main');
 const cfgSel = document.getElementById('cfg');
+const sportSel = document.getElementById('sport');
+sportSel.innerHTML = Object.entries(SPORTS).map(([k, s]) => opt(k, s.label)).join('');
+// ?sport= na URL permite compartilhar o link; senão, lembra a última escolha
+let sport = new URLSearchParams(location.search).get('sport');
+try { sport ||= localStorage.getItem('preview-sport'); } catch {}
+sportSel.value = SPORTS[sport] ? sport : 'wrestling';
 const bgSel = document.getElementById('bg');
 const chips = document.getElementById('chips');
 try { bgSel.value = localStorage.getItem('preview-bg') || 'mat'; } catch {}
@@ -126,7 +133,7 @@ chips.addEventListener('click', (e) => {
 // mesmo que o overlay esteja configurado com chroma verde/azul.
 const still = new URLSearchParams(location.search).get('still') === '1' ? '&still=1' : ''; // prints: sem animação
 const q = (k, el) => (el.value ? `&${k}=${el.value}` : '');
-const src = (name) => `/overlay.html?mock=${encodeURIComponent(name)}&bg=transparent${still}${cfgSel.value === 'default' ? '&settings=default' : ''}${q('board', boardSel)}${q('pos', posSel)}${q('ipos', iposSel)}${q('introstyle', introSel)}${q('anim', animSel)}`;
+const src = (name) => `/overlay.html?mock=${encodeURIComponent(name)}&bg=transparent&sport=${sportSel.value}${still}${cfgSel.value === 'default' ? '&settings=default' : ''}${q('board', boardSel)}${q('pos', posSel)}${q('ipos', iposSel)}${q('introstyle', introSel)}${q('anim', animSel)}`;
 
 function render() {
   main.replaceChildren();
@@ -161,6 +168,7 @@ function render() {
   }
 }
 cfgSel.onchange = render;
+sportSel.onchange = () => { try { localStorage.setItem('preview-sport', sportSel.value); } catch {} render(); };
 [boardSel, posSel, iposSel, introSel, animSel].forEach((el) => { el.onchange = render; });
 renderChips();
 render();

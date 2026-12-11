@@ -3,6 +3,8 @@
 :root {
   --c-home: #c8102e;
   --c-away: #2f8fd8;
+  --c-home-text: #fff;
+  --c-away-text: #fff;
   --ink: #0b0f1a;
   --paper: #ffffff;
   --navy: #0d1630;
@@ -74,8 +76,8 @@ img.flag[src=""], img.flag:not([src]) { visibility: hidden; }
   background: linear-gradient(180deg, #2a2f3d 0%, #07090f 70%); color: #fff;
   font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums;
 }
-.row.home .score { background: linear-gradient(180deg, #1b1f2b 0%, #3a0a12 100%); }
-.row.away .score { background: linear-gradient(180deg, #1b1f2b 0%, #0a2238 100%); }
+.row.home .score { background: linear-gradient(180deg, #1b1f2b 0%, color-mix(in srgb, var(--c-home) 30%, #07090f) 100%); }
+.row.away .score { background: linear-gradient(180deg, #1b1f2b 0%, color-mix(in srgb, var(--c-away) 30%, #07090f) 100%); }
 .bug .row .score b { display: block; }
 .bug .row .score b.bump { animation: bump 500ms var(--ease-out); }
 /* Critério: quem pontuou por último quando empatado (message.advantage) */
@@ -162,8 +164,8 @@ img.flag[src=""], img.flag:not([src]) { visibility: hidden; }
 .intro-row { display: grid; grid-template-columns: 44px 70px 1fr; align-items: center; height: 40px; color: #fff; }
 .intro-row .flag { width: 32px; height: 32px; border-radius: 50%; }
 .intro-row .country { font-size: 24px; font-weight: 700; }
-.intro-row.home .country { color: #ff6b7d; }
-.intro-row.away .country { color: #6cb8ff; }
+.intro-row.home .country { color: color-mix(in srgb, var(--c-home) 65%, #fff); }
+.intro-row.away .country { color: color-mix(in srgb, var(--c-away) 65%, #fff); }
 .intro-row .name { font-size: 28px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
 .intro-band {
   width: 100%; padding: 10px 0 12px; text-align: center; color: #fff; font-size: 30px; font-weight: 700; white-space: pre;
@@ -227,3 +229,31 @@ body[class*="chroma-"] .intro-band { background: var(--navy-2); width: 100%; }
 body[class*="chroma-"] .bug.has-winner .row.loser { filter: grayscale(.85) brightness(.75); }
 /* verde do "Challenge won" mais escuro, longe do verde de chroma */
 body.chroma-green .bug .panel.st-won .p-status { color: #0b5d2a; }
+
+/* ================= CORES CLARAS E ESCURAS =================
+   As cores vêm do Arena (overlay.js define --c-home/--c-away). Cor clara (ex.: branco no
+   beach wrestling) como fundo pede texto escuro; cor clara ou preta em faixa fina pede um
+   contorno cinza para aparecer sobre qualquer fundo. */
+body .home { --side: var(--c-home); --side-text: var(--c-home-text); }
+body .away { --side: var(--c-away); --side-text: var(--c-away-text); }
+
+/* lado claro como fundo */
+:is(body[data-light-home] .home, body[data-light-away] .away):is(.lg-side, .vs-side, .tb-side, .dl-side, .du-side, .sp-side, .jd-row) { background: linear-gradient(180deg, var(--side), color-mix(in srgb, var(--side) 88%, #000)); color: var(--side-text); }
+:is(body[data-light-home] .home, body[data-light-away] .away):is(.lg-side, .dl-side, .jd-row) { --adv: var(--side-text); }
+:is(body[data-light-home] .home, body[data-light-away] .away):is(.row, .cl-row, .fl-row) .score { background: var(--side); color: var(--side-text); }
+:is(body[data-light-home] .home, body[data-light-away] .away):is(.cl-row, .fl-row) .score::after { border-color: var(--side-text); }
+:is(body[data-light-home] .home, body[data-light-away] .away).jd-row .score { color: #fff; --adv: #fff; }
+:is(body[data-light-home] .home, body[data-light-away] .away).lg-side .score { box-shadow: inset 0 0 0 2px #111; }
+:is(body[data-light-home] .home, body[data-light-away] .away).cl-row .code { color: var(--side-text); }
+:is(body[data-light-home] .home, body[data-light-away] .away).intro-row .country { justify-self: start; padding: 0 6px; background: var(--side); color: var(--side-text); }
+
+/* faixas finas */
+:is(body:is([data-light-home], [data-dark-home]) .home, body:is([data-light-away], [data-dark-away]) .away) :is(.bar, .bc-stripe, .st-stripe, .cp-stripe) { box-shadow: inset 0 0 0 1px #8a8f9c; }
+:is(body:is([data-light-home], [data-dark-home]) .home, body:is([data-light-away], [data-dark-away]) .away):is(.bc-stripe, .st-stripe, .cp-stripe) { box-shadow: inset 0 0 0 1px #8a8f9c; }
+:is(body:is([data-light-home], [data-dark-home]) .home, body:is([data-light-away], [data-dark-away]) .away):is(.ar-side, .ai-side, .uw-side, .uwi-side)::after { box-shadow: 0 0 0 1px #8a8f9c; }
+:is(body:is([data-light-home], [data-dark-home]) .home, body:is([data-light-away], [data-dark-away]) .away).tk-side { box-shadow: inset 0 -5px 0 var(--side), inset 0 -6px 0 #8a8f9c; }
+:is(body:is([data-light-home], [data-dark-home]) .home, body:is([data-light-away], [data-dark-away]) .away).cn-row { box-shadow: inset -12px 0 0 var(--side), inset -14px 0 0 #8a8f9c; }
+:is(body:is([data-light-home], [data-dark-home]) .home, body:is([data-light-away], [data-dark-away]) .away).cd-fighter { box-shadow: 0 -9px 0 -8px #8a8f9c, inset 0 1px 0 #8a8f9c; }
+:is(body:is([data-light-home], [data-dark-home]) .home, body:is([data-light-away], [data-dark-away]) .away).du-side .score { box-shadow: 0 0 0 1px #8a8f9c; }
+/* preto sobre a apresentação escura: a sigla vira etiqueta com contorno */
+:is(body[data-dark-home] .home, body[data-dark-away] .away).intro-row .country { justify-self: start; padding: 0 6px; background: var(--side); color: #fff; box-shadow: 0 0 0 1px #fff; }

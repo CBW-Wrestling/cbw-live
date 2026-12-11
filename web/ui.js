@@ -1,3 +1,4 @@
+import { sideColors } from '/colors.js';
 // Componentes comuns das telas de operação: cabeçalho com navegação,
 // ícones, toasts e utilitários. Sem dependências externas.
 
@@ -108,6 +109,11 @@ export function ago(iso) {
   return `há ${Math.round(s / 3600)} h`;
 }
 
+/** Variáveis CSS das cores dos atletas, para o elemento que contém o tapete. */
+export function colorVars(colors) {
+  return ['home', 'away'].map((s) => `--${s}:${colors[s].color};--${s}-soft:color-mix(in srgb, ${colors[s].color} 16%, transparent)`).join(';');
+}
+
 /** Dados de exibição de um tapete a partir do /api/state. */
 export function matView(m) {
   const f = m.fight || null;
@@ -120,6 +126,7 @@ export function matView(m) {
     cautions: msg?.[key]?.cautions ?? 0,
   });
   return {
+    colors: sideColors(m.colors),
     hasFight: !!(f || msg),
     home: side(1, 'home'), away: side(2, 'away'),
     time: msg?.time || '',

@@ -114,8 +114,8 @@
           <div class="card-body">
             <div class="step">1 · Quem pediu</div>
             <div class="btns">
-              <button class="btn home" data-c='{"graphic":"challenge","visible":true,"side":"home","status":"requested"}'>Vermelho pediu</button>
-              <button class="btn away" data-c='{"graphic":"challenge","visible":true,"side":"away","status":"requested"}'>Azul pediu</button>
+              <button class="btn home" data-c='{"graphic":"challenge","visible":true,"side":"home","status":"requested"}'><span data-side-name="home">Vermelho</span> pediu</button>
+              <button class="btn away" data-c='{"graphic":"challenge","visible":true,"side":"away","status":"requested"}'><span data-side-name="away">Azul</span> pediu</button>
             </div>
             <div class="step">2 · Andamento e resultado</div>
             <div class="btns">
@@ -133,10 +133,10 @@
           <div class="card-head"><span class="icon" id="i-injury"></span><h3>Atendimento</h3><span class="state" id="st-injury"></span></div>
           <div class="card-body">
             <div class="btns">
-              <button class="btn home" data-c='{"graphic":"injury","visible":true,"side":"home","kind":"blood"}'>Vermelho · sangue</button>
-              <button class="btn away" data-c='{"graphic":"injury","visible":true,"side":"away","kind":"blood"}'>Azul · sangue</button>
-              <button class="btn home" data-c='{"graphic":"injury","visible":true,"side":"home","kind":"injury"}'>Vermelho · lesão</button>
-              <button class="btn away" data-c='{"graphic":"injury","visible":true,"side":"away","kind":"injury"}'>Azul · lesão</button>
+              <button class="btn home" data-c='{"graphic":"injury","visible":true,"side":"home","kind":"blood"}'><span data-side-name="home">Vermelho</span> · sangue</button>
+              <button class="btn away" data-c='{"graphic":"injury","visible":true,"side":"away","kind":"blood"}'><span data-side-name="away">Azul</span> · sangue</button>
+              <button class="btn home" data-c='{"graphic":"injury","visible":true,"side":"home","kind":"injury"}'><span data-side-name="home">Vermelho</span> · lesão</button>
+              <button class="btn away" data-c='{"graphic":"injury","visible":true,"side":"away","kind":"injury"}'><span data-side-name="away">Azul</span> · lesão</button>
             </div>
             <div class="btns"><button class="btn ghost" data-c='{"graphic":"injury","visible":false}'>Encerrar</button></div>
             <p class="help" style="margin-top:10px">Tempo de atendimento: <b id="injury-time">4:00</b>.</p>
@@ -148,8 +148,8 @@
           <div class="card-head"><span class="icon" id="i-passivity"></span><h3>Passividade</h3><span class="state" id="st-passivity"></span></div>
           <div class="card-body">
             <div class="btns">
-              <button class="btn home" data-c='{"graphic":"passivity","visible":true,"side":"home"}'>Vermelho</button>
-              <button class="btn away" data-c='{"graphic":"passivity","visible":true,"side":"away"}'>Azul</button>
+              <button class="btn home" data-c='{"graphic":"passivity","visible":true,"side":"home"}'><span data-side-name="home">Vermelho</span></button>
+              <button class="btn away" data-c='{"graphic":"passivity","visible":true,"side":"away"}'><span data-side-name="away">Azul</span></button>
             </div>
             <div class="btns"><button class="btn ghost" data-c='{"graphic":"passivity","visible":false}'>Encerrar</button></div>
             <p class="help" style="margin-top:10px">Período de atividade: <b id="activity-time">30</b> s.</p>
@@ -163,8 +163,8 @@
             <div class="row">
               <label class="sr-only" for="victory-type">Tipo de vitória</label>
               <select class="input" id="victory-type" style="max-width:340px"><option value="">Tipo de vitória…</option></select>
-              <button class="btn home gold" data-victory="home">Vermelho venceu</button>
-              <button class="btn away gold" data-victory="away">Azul venceu</button>
+              <button class="btn home gold" data-victory="home"><span data-side-name="home">Vermelho</span> venceu</button>
+              <button class="btn away gold" data-victory="away"><span data-side-name="away">Azul</span> venceu</button>
               <button class="btn ghost" data-c='{"graphic":"victory","visible":false}'>Esconder</button>
             </div>
           </div>
@@ -203,7 +203,7 @@
 </main>
 
 <script type="module">
-import { mountHeader, esc, flagURL, icon, toast, copyText, matView } from '/ui.js';
+import { mountHeader, esc, flagURL, icon, toast, copyText, matView, colorVars } from '/ui.js';
 mountHeader('mats');
 
 const params = new URLSearchParams(location.search);
@@ -230,6 +230,12 @@ const fit = () => { $('preview').style.transform = `scale(${$('frame').clientWid
 new ResizeObserver(fit).observe($('frame'));
 
 const SIDE = { home: 'vermelho', away: 'azul' };
+// nomes e cores dos botões seguem as cores configuradas no Arena
+function applyColors(colors) {
+  document.body.style.cssText += colorVars(colors);
+  for (const s of ['home', 'away']) SIDE[s] = colors[s].name.toLowerCase();
+  document.querySelectorAll('[data-side-name]').forEach((el) => { el.textContent = colors[el.dataset.sideName].name; });
+}
 const STATUS = { requested: 'pedido', challenge: 'em análise', won: 'ganhou', lost: 'perdeu', canceled: 'cancelado' };
 const LABEL = { intro: 'Apresentação', challenge: 'Challenge', injury: 'Atendimento', passivity: 'Passividade', victory: 'Vitória' };
 
@@ -242,6 +248,7 @@ function stateBadge(c, g) {
 
 function renderHero(st) {
   const v = matView(st);
+  applyColors(v.colors);
   const side = (a, s) => `<div class="side"><span class="side-bar ${s}"></span>
       <div class="athlete"><img class="flag lg" src="${flagURL(a.country)}" alt="" onerror="this.style.visibility='hidden'">
         <div style="min-width:0"><div class="name">${esc(a.name || '—')}</div><div class="cty">${esc(a.country)}</div></div></div>

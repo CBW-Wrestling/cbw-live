@@ -71,7 +71,7 @@ export const SCENARIOS = {
   'lesao':           { group: 'Tempo', title: 'Atendimento — lesão (últimos 30 s)', fight: FIGHT, live: live(FIGHT), control: () => ctl('injury', { side: 'home', kind: 'injury', elapsed: 215 }) },
 
   'vitoria':         { group: 'Resultado', title: 'Vitória (Victory by fall)', fight: FIGHT, live: live(FIGHT, { s1: 6, s2: 2, time: '2:31' }), control: () => ctl('victory', { side: 'home', victoryType: 'VICTORY BY FALL' }) },
-  'vitoria-pontos':  { group: 'Resultado', title: 'Vitória por pontos (azul)', fight: FIGHT, live: live(FIGHT, { s1: 3, s2: 5, time: '0:00' }), control: () => ctl('victory', { side: 'away', victoryType: 'VICTORY BY POINTS' }) },
+  'vitoria-pontos':  { group: 'Resultado', title: 'Vitória por pontos (atleta 2)', fight: FIGHT, live: live(FIGHT, { s1: 3, s2: 5, time: '0:00' }), control: () => ctl('victory', { side: 'away', victoryType: 'VICTORY BY POINTS' }) },
 
   'apresentacao':    { group: 'Apresentação', title: 'Apresentação da luta (match ready)', fight: FIGHT, live: null, control: () => ctl('intro') },
   'apresentacao-nac':{ group: 'Apresentação', title: 'Apresentação — evento nacional (estados)', fight: NATIONAL, live: null, control: () => ctl('intro') },
@@ -80,16 +80,31 @@ export const SCENARIOS = {
   'nomes-longos':    { group: 'Variações', title: 'Nomes longos', fight: LONG, live: live(LONG, { s1: 10, s2: 8 }) },
 };
 
-export function buildState(name) {
+// Esportes da galeria: cada cenário pode ser visto em qualquer um (?sport=<id>).
+// colors imita o que o Arena manda no evento.
+export const SPORTS = {
+  wrestling: { label: 'Wrestling', colors: { athlete1: '#ba0000', athlete2: '#0000aa' } },
+  beach: { label: 'Beach wrestling', colors: { athlete1: '#ffffff', athlete2: '#000000' }, sportName: 'Beach Wrestling', code: 'BW' },
+};
+
+export function buildState(name, sportId) {
   const sc = SCENARIOS[name];
   if (!sc) return null;
+  const sport = SPORTS[sportId] ?? SPORTS.wrestling;
+  let fight = sc.fight;
+  const msg = sc.live ? structuredClone(sc.live) : null;
+  if (sport.code) { // troca o estilo ("Seniors FS 57" → "Seniors BW 57")
+    const category = fight.weightCategoryShortName.replace(/ \S+ /, ` ${sport.code} `);
+    fight = { ...fight, sportName: sport.sportName, sportAlternateName: sport.code, weightCategoryShortName: category };
+    if (msg) msg.message.weightCategory = category;
+  }
   return {
     sc,
     snapshot: {
       eventId: 'mock', eventName: 'Campeonato Brasileiro de Wrestling', eventCity: 'Campina Grande', matName: 'A',
-      colors: { athlete1: '#ba0000', athlete2: '#0000aa' },
-      fight: sc.fight, control: typeof sc.control === 'function' ? sc.control() : structuredClone(sc.control || {}), serverTime: Date.now(),
+      colors: sport.colors,
+      fight, control: typeof sc.control === 'function' ? sc.control() : structuredClone(sc.control || {}), serverTime: Date.now(),
     },
-    live: sc.live ? structuredClone(sc.live) : null,
+    live: msg,
   };
 }

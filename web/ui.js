@@ -111,7 +111,7 @@ export function ago(iso) {
 
 /** Variáveis CSS das cores dos atletas, para o elemento que contém o tapete. */
 export function colorVars(colors) {
-  return ['home', 'away'].map((s) => `--${s}:${colors[s].color};--${s}-soft:color-mix(in srgb, ${colors[s].color} 16%, transparent)`).join(';');
+  return ['home', 'away'].map((s) => `--${s}:${colors[s].color};--${s}-text:${colors[s].text};--${s}-soft:color-mix(in srgb, ${colors[s].color} 16%, transparent)`).join(';');
 }
 
 /** Dados de exibição de um tapete a partir do /api/state. */

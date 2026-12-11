@@ -88,7 +88,7 @@ func TestFlagsFallBackToLogo(t *testing.T) {
 	for _, url := range []string{arena.URL, "http://127.0.0.1:1"} {
 		mux := http.NewServeMux()
 		mux.Handle("GET /flags/{code}", newFlagProxy(url, t.TempDir(), assets.Files))
-		if rec := get(mux, "/flags/84"); rec.Code != 200 || rec.Body.String() != string(logo) {
+		if rec := get(mux, "/flags/999"); rec.Code != 200 || rec.Body.String() != string(logo) {
 			t.Errorf("%s: code=%d", url, rec.Code)
 		}
 	}

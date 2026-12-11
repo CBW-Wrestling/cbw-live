@@ -19,8 +19,8 @@
   .names { display: block; }
   .fight.current { background: var(--brand-soft); border-bottom: .2rem solid var(--brand); font-size: 1.35rem; }
   .live { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: .4rem; font-family: var(--mono); font-size: 1.8rem; font-weight: 800; }
-  .live .score { min-width: 3ch; padding: 0 .4rem; border-radius: .4rem; text-align: center; color: #fff; background: var(--home); }
-  .live .score.away { background: var(--away); }
+  .live .score { min-width: 3ch; padding: 0 .4rem; border-radius: .4rem; text-align: center; color: var(--home-text, #fff); background: var(--home); box-shadow: 0 0 0 1px var(--line-strong); }
+  .live .score.away { color: var(--away-text, #fff); background: var(--away); }
   .later { padding: .35rem .8rem; background: var(--surface-3); color: var(--brand); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
   .empty { padding: 2rem .8rem; color: var(--muted); text-align: center; }
   #fullscreen, #offline { position: fixed; bottom: .5rem; z-index: 1; }
@@ -36,12 +36,14 @@
 <button id="fullscreen" class="btn" type="button">Tela cheia</button>
 
 <script type="module">
-import { esc } from '/ui.js';
+import { esc, colorVars } from '/ui.js';
+import { sideColors } from '/colors.js';
 
 const wanted = new URLSearchParams(location.search).getAll('mat').join(',');
 const SOURCES = { arena: 'Individual', teams: 'Equipes' };
 const boards = new Map(); // área -> quadro
 const lives = new Map();  // fightId -> última mensagem ao vivo
+const colors = new Map(); // área -> cores do evento no Arena
 let order = [], stream = null, topicsKey = '';
 
 const athlete = (a) => esc(a.name) + (a.club ? ` (${esc(a.club)})` : '');
@@ -66,7 +68,7 @@ function column(b) {
   } else {
     html = '<div class="empty">Sem lutas na fila</div>';
   }
-  return `<section class="area" data-mat="${esc(b.mat)}"><h1>Área ${esc(b.mat)}</h1><div class="queue">${html}</div></section>`;
+  return `<section class="area" data-mat="${esc(b.mat)}" style="${colorVars(sideColors(colors.get(b.mat)))}"><h1>Área ${esc(b.mat)}</h1><div class="queue">${html}</div></section>`;
 }
 
 let scheduled = false;
@@ -94,7 +96,7 @@ function onMessage(e) {
   try { m = JSON.parse(e.data); } catch { return; }
   if (m.current && boards.has(m.mat)) boards.set(m.mat, m);
   else if (m.type === 'live') takeLive(m.live);
-  else if (m.type === 'snapshot') takeLive(m.state?.live);
+  else if (m.type === 'snapshot') { takeLive(m.state?.live); if (m.state) colors.set(m.state.matName, m.state.colors); }
   else return;
   render();
 }
@@ -125,7 +127,10 @@ async function load() {
     order = data.boards.map((b) => b.mat);
     await Promise.all(added.map(async (b) => {
       const s = await fetch(`/api/state/area/${encodeURIComponent(b.mat)}`, { cache: 'no-store' });
-      if (s.ok) takeLive((await s.json()).live);
+      if (!s.ok) return;
+      const state = await s.json();
+      takeLive(state.live);
+      colors.set(b.mat, state.colors);
     }));
     document.getElementById('offline').hidden = true;
     subscribe();

@@ -83,7 +83,7 @@ Copie o resultado. É uma senha: não envie por grupo nem por print.
 Guarde o `.env` atual (o dos testes locais):
 
 ```sh
-cd /Users/wellyngson.guedes/StudioProjects/cbw-live
+cd cbw-live   # pasta do projeto
 cp .env .env.local-backup
 ```
 
@@ -121,7 +121,7 @@ Para mudar só um valor depois (um IP, por exemplo), edite o `.env` e reinicie o
 ## 5. Rodar
 
 ```sh
-cd /Users/wellyngson.guedes/StudioProjects/cbw-live
+cd cbw-live   # pasta do projeto
 caffeinate -dims ./bin/cbwlive
 ```
 

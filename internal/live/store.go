@@ -27,6 +27,9 @@ type MatState struct {
 	MatName   string `json:"matName"`
 	Colors    Colors `json:"colors"`
 
+	// TimingColors: cores que o UWW Timing está usando; valem mais que as do evento no Arena.
+	TimingColors *Colors `json:"-"`
+
 	// Luta atual do tapete (a carregada no placar oficial; senão a primeira aberta), formato bruto do Arena.
 	Fight      json.RawMessage `json:"fight"`
 	OpenFights int             `json:"openFights"`
@@ -56,6 +59,9 @@ type MatState struct {
 // clone devolve uma cópia sem compartilhar o mapa de controles.
 func (m *MatState) clone() MatState {
 	c := *m
+	if m.TimingColors != nil {
+		c.Colors = *m.TimingColors
+	}
 	c.Control = maps.Clone(m.Control)
 	if c.Control == nil {
 		c.Control = map[string]json.RawMessage{}

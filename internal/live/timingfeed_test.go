@@ -96,3 +96,29 @@ func TestTimingLiveJSONHasOverlayFormat(t *testing.T) {
 		t.Fatalf("formato inesperado: %+v", lm)
 	}
 }
+
+// No beach wrestling o Timing usa branco × preto mesmo que o evento no Arena diga outra coisa.
+func TestTimingColorsOverrideArena(t *testing.T) {
+	hub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer hub.Close()
+	s := NewSyncer(nil, mercure.NewHub(hub.URL, "k"), NewStore(), "", 0, nil)
+	key := Key("e", "A")
+	s.Store.Update(key, func(m *MatState) bool {
+		m.Colors = Colors{Athlete1: "#ba0000", Athlete2: "#0000aa"}
+		return true
+	})
+
+	f := &timingFeed{s: s, addr: "test:9696"}
+	f.handle(context.Background(), "evt;mch;9;Qualif.;Seniors BW 70;A;#ffffff;#000000;#000000;#ffffff;f;Seniors;2;180;cntDown;w;e;Evento")
+	f.bind("e", "A")
+
+	want := Colors{"#ffffff", "#000000", "#000000", "#ffffff"}
+	if m, _ := s.Store.Get(key); m.Colors != want {
+		t.Fatalf("cores = %+v, want %+v", m.Colors, want)
+	}
+
+	f.unbind()
+	if m, _ := s.Store.Get(key); m.Colors.Athlete1 != "#ba0000" {
+		t.Fatalf("sem o Timing deveria voltar ao Arena: %+v", m.Colors)
+	}
+}

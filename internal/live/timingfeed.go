@@ -19,9 +19,10 @@ import (
 
 // timingFeed acompanha um PC de UWW Timing. log (opcional) grava cada mensagem crua.
 type timingFeed struct {
-	s    *Syncer
-	addr string
-	log  *Recorder
+	colors *Colors // cores em uso no Timing (nil = ainda não informadas)
+	s      *Syncer
+	addr   string
+	log    *Recorder
 
 	mu        sync.Mutex
 	key       string // evento/tapete ao qual este Timing está ligado
@@ -95,6 +96,7 @@ func (f *timingFeed) bind(eventID, matName string) {
 	f.s.timingKeys[key]++
 	f.s.tmu.Unlock()
 	f.s.Store.Update(key, func(m *MatState) bool { m.TimingAddr = f.addr; return true })
+	f.applyColors()
 	slog.Info("timing: ligado ao tapete", "addr", f.addr, "tapete", matName, "evento", eventID)
 }
 
@@ -115,7 +117,7 @@ func (f *timingFeed) unbindLocked() {
 	f.s.tmu.Unlock()
 	f.s.Store.Update(f.key, func(m *MatState) bool {
 		if m.TimingAddr == f.addr {
-			m.TimingAddr = ""
+			m.TimingAddr, m.TimingColors = "", nil
 		}
 		return true
 	})
@@ -124,6 +126,32 @@ func (f *timingFeed) unbindLocked() {
 		f.s.publishBoards(context.Background())
 	}
 	f.key = ""
+}
+
+// setColors guarda as cores do Timing e as aplica ao tapete ligado.
+func (f *timingFeed) setColors(c Colors) {
+	if c.Athlete1 == "" || c.Athlete2 == "" {
+		return
+	}
+	f.colors = &c
+	f.applyColors()
+}
+
+func (f *timingFeed) applyColors() {
+	if f.key == "" || f.colors == nil {
+		return
+	}
+	colors := f.colors
+	state, changed := f.s.Store.Update(f.key, func(m *MatState) bool {
+		if m.TimingColors != nil && *m.TimingColors == *colors {
+			return false
+		}
+		m.TimingColors = colors
+		return true
+	})
+	if changed {
+		f.s.publish(context.Background(), f.eventID, f.matName, message{Type: "snapshot", State: &state})
+	}
 }
 
 // resolveByNames liga o Timing ao tapete que tem uma luta aberta com os mesmos
@@ -198,6 +226,8 @@ func (f *timingFeed) handle(ctx context.Context, raw string) {
 		f.away = timingAthlete{Name: st.AwayName, Country: st.AwayCountry, Score: st.AwayScore, Cautions: st.AwayCautions, Active: true}
 		f.advantage = advSide(strconv.Itoa(st.Advantage))
 		f.started = f.started || st.Clock != ""
+		// o estado completo traz só a cor de fundo de cada lado
+		f.setColors(Colors{Athlete1: st.HomeColor, Athlete2: st.AwayColor})
 		f.resolveByNames()
 		publishLive = true
 
@@ -207,6 +237,7 @@ func (f *timingFeed) handle(ctx context.Context, raw string) {
 		f.fightID = msg.Arg(8)
 		f.home.Score, f.away.Score, f.home.Cautions, f.away.Cautions = 0, 0, 0, 0
 		f.advantage, f.running, f.started = "", false, false
+		f.setColors(Colors{msg.Arg(4), msg.Arg(5), msg.Arg(6), msg.Arg(7)})
 		if ev, mat := msg.Arg(14), msg.Arg(3); ev != "" && mat != "" {
 			f.bind(f.s.resolveMat(ev, mat))
 		}

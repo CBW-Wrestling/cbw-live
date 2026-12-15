@@ -2,6 +2,6 @@ module cbwlive
 
 go 1.27.3
 
-require golang.org/x/term v0.48.0
+require golang.org/x/term v0.49.0
 
-require golang.org/x/sys v0.50.0 // indirect
+require golang.org/x/sys v0.51.0 // indirect
